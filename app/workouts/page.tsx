@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { fetchWorkouts, createWorkout } from '@/actions/workouts';
 import { fetchWorkoutTemplates, createWorkoutFromTemplate } from '@/actions/workout-templates';
@@ -13,7 +13,7 @@ import { useToast } from '@/components/ToastProvider';
 import { format } from 'date-fns';
 import { DEFAULT_COLOR_ID, getColorPillClasses } from '@/lib/utils/colors';
 
-const WorkoutsPage = () => {
+const WorkoutsContent = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
@@ -345,6 +345,21 @@ const WorkoutsPage = () => {
         onClose={() => setAlertModalOpen(false)}
       />
     </div>
+  );
+};
+
+const WorkoutsPage = () => {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto"></div>
+          <p className="mt-4 text-gray-600 dark:text-gray-400">Loading workouts...</p>
+        </div>
+      </div>
+    }>
+      <WorkoutsContent />
+    </Suspense>
   );
 };
 
