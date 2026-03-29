@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { fetchWorkoutById, deleteWorkout, updateWorkoutName, updateWorkoutColor } from '@/actions/workouts';
+import { fetchWorkoutById, deleteWorkout, updateWorkoutName, updateWorkoutColor, copyWorkoutToDate } from '@/actions/workouts';
 import {
   updateWorkoutExercisesOrder,
   fetchBestSetsForExercises,
@@ -17,6 +17,7 @@ import { useToast } from '@/components/ToastProvider';
 import { format } from 'date-fns';
 import { formatSetsSummary } from '@/lib/controllers/workout-exercise-controller';
 import KebabMenu from '@/components/KebabMenu';
+import CopyWorkoutModal from '@/components/CopyWorkoutModal';
 import { getColorPillClasses } from '@/lib/utils/colors';
 import SectionLoader from '@/components/SectionLoader';
 import SwapButton from '@/components/SwapButton';
@@ -123,6 +124,10 @@ const WorkoutDetailPage = () => {
 
   // Color selector modal state
   const [colorSelectorModalOpen, setColorSelectorModalOpen] = useState(false);
+
+  // Copy workout modal state
+  const [copyWorkoutModalOpen, setCopyWorkoutModalOpen] = useState(false);
+  const [isCopying, setIsCopying] = useState(false);
 
   const showAlert = (
     title: string,
@@ -276,6 +281,29 @@ const WorkoutDetailPage = () => {
     }
   };
 
+  const handleCopyWorkoutClick = () => {
+    setCopyWorkoutModalOpen(true);
+  };
+
+  const handleCopyWorkout = async (targetDate: string) => {
+    setIsCopying(true);
+    const { data, error } = await copyWorkoutToDate(workoutId, targetDate);
+
+    if (error) {
+      setIsCopying(false);
+      showAlert('Error Copying Session', error, 'error');
+      return;
+    }
+
+    if (data) {
+      setIsCopying(false);
+      setCopyWorkoutModalOpen(false);
+      showToast('Session copied successfully', 'success');
+      const [year, month] = targetDate.split('-');
+      router.push(`/workouts?month=${year}-${month}`);
+    }
+  };
+
   const handleDeleteWorkoutClick = () => {
     setDeleteWorkoutModalOpen(true);
   };
@@ -382,6 +410,21 @@ const WorkoutDetailPage = () => {
                         strokeLinejoin='round'
                         strokeWidth={2}
                         d='M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01'
+                      />
+                    </svg>
+                  ),
+                  isDangerous: false,
+                },
+                {
+                  label: 'Copy',
+                  onClick: handleCopyWorkoutClick,
+                  icon: (
+                    <svg fill='none' stroke='currentColor' viewBox='0 0 24 24'>
+                      <path
+                        strokeLinecap='round'
+                        strokeLinejoin='round'
+                        strokeWidth={2}
+                        d='M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z'
                       />
                     </svg>
                   ),
@@ -519,6 +562,14 @@ const WorkoutDetailPage = () => {
         selectedColorId={workout?.color || 'green'}
         onColorChange={handleColorChange}
         onClose={() => setColorSelectorModalOpen(false)}
+      />
+
+      {/* Copy Workout Modal */}
+      <CopyWorkoutModal
+        isOpen={copyWorkoutModalOpen}
+        onCopy={handleCopyWorkout}
+        onCancel={() => setCopyWorkoutModalOpen(false)}
+        isCopying={isCopying}
       />
     </div>
   );

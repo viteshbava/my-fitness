@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { Workout, WorkoutWithExercises, ApiResponse, ApiSuccessResponse } from '@/types/database';
 
+
 /**
  * Fetch all workouts
  */
@@ -217,6 +218,112 @@ export const fetchWorkoutsByDate = async (
     return {
       data: null,
       error: err instanceof Error ? err.message : 'Failed to fetch workouts for date',
+    };
+  }
+};
+
+/**
+ * Copy a workout to a new date with exercises reset to not-yet-started
+ */
+export const copyWorkoutToDate = async (
+  workoutId: string,
+  targetDate: string
+): Promise<ApiResponse<Workout>> => {
+  try {
+    const supabase = await createClient();
+
+    // Fetch the source workout
+    const { data: sourceWorkout, error: workoutError } = await supabase
+      .from('workouts')
+      .select('*')
+      .eq('id', workoutId)
+      .single();
+
+    if (workoutError) return { data: null, error: workoutError.message };
+    if (!sourceWorkout) return { data: null, error: 'Workout not found' };
+
+    // Fetch the workout exercises
+    const { data: sourceExercises, error: exercisesError } = await supabase
+      .from('workout_exercises')
+      .select('exercise_id, order_index')
+      .eq('workout_id', workoutId)
+      .order('order_index', { ascending: true });
+
+    if (exercisesError) return { data: null, error: exercisesError.message };
+
+    // Create the new workout with the same name and color on the target date
+    const { data: newWorkout, error: createError } = await supabase
+      .from('workouts')
+      .insert({
+        name: sourceWorkout.name,
+        date: targetDate,
+        color: sourceWorkout.color || 'green',
+      })
+      .select()
+      .single();
+
+    if (createError) return { data: null, error: createError.message };
+
+    const exercises = sourceExercises || [];
+
+    if (exercises.length > 0) {
+      const workoutExercisesData = await Promise.all(
+        exercises.map(async (exercise: any) => {
+          // Determine default set count from most recent previous workout
+          const { data: previousWorkoutExercises } = await supabase
+            .from('workout_exercises')
+            .select('sets')
+            .eq('exercise_id', exercise.exercise_id)
+            .order('created_at', { ascending: false })
+            .limit(1);
+
+          let defaultSets = [
+            { set_number: 1, weight: null, reps: null },
+            { set_number: 2, weight: null, reps: null },
+            { set_number: 3, weight: null, reps: null },
+          ];
+
+          if (previousWorkoutExercises && previousWorkoutExercises.length > 0) {
+            const previousSets = previousWorkoutExercises[0].sets || [];
+            const completedSets = previousSets.filter(
+              (set: any) =>
+                (set.weight !== null && set.weight !== undefined) ||
+                (set.reps !== null && set.reps !== undefined)
+            );
+
+            if (completedSets.length > 0) {
+              defaultSets = Array.from({ length: completedSets.length }, (_, index) => ({
+                set_number: index + 1,
+                weight: null,
+                reps: null,
+              }));
+            }
+          }
+
+          return {
+            workout_id: newWorkout.id,
+            exercise_id: exercise.exercise_id,
+            order_index: exercise.order_index,
+            sets: defaultSets,
+          };
+        })
+      );
+
+      const { error: insertError } = await supabase
+        .from('workout_exercises')
+        .insert(workoutExercisesData);
+
+      if (insertError) {
+        await supabase.from('workouts').delete().eq('id', newWorkout.id);
+        return { data: null, error: insertError.message };
+      }
+    }
+
+    return { data: newWorkout, error: null };
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err.message : 'Failed to copy workout',
     };
   }
 };

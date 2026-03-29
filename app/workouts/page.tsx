@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { fetchWorkouts, createWorkout } from '@/actions/workouts';
 import { fetchWorkoutTemplates, createWorkoutFromTemplate } from '@/actions/workout-templates';
 import { Workout, WorkoutTemplate } from '@/types/database';
@@ -15,7 +15,17 @@ import { DEFAULT_COLOR_ID, getColorPillClasses } from '@/lib/utils/colors';
 
 const WorkoutsPage = () => {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { showToast } = useToast();
+
+  const initialMonth = useMemo(() => {
+    const monthParam = searchParams.get('month');
+    if (monthParam) {
+      const parsed = new Date(`${monthParam}-01`);
+      if (!isNaN(parsed.getTime())) return parsed;
+    }
+    return undefined;
+  }, [searchParams]);
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -158,6 +168,7 @@ const WorkoutsPage = () => {
           workouts={workouts}
           onSelectWorkout={handleSelectWorkout}
           onSelectDate={handleSelectDate}
+          initialMonth={initialMonth}
         />
 
         {/* Add Workout Modal */}

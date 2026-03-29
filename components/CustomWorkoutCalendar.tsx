@@ -20,14 +20,16 @@ interface CustomWorkoutCalendarProps {
   workouts: Workout[];
   onSelectWorkout: (workout: Workout) => void;
   onSelectDate: (date: Date) => void;
+  initialMonth?: Date;
 }
 
 const CustomWorkoutCalendar: React.FC<CustomWorkoutCalendarProps> = ({
   workouts,
   onSelectWorkout,
   onSelectDate,
+  initialMonth,
 }) => {
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [currentMonth, setCurrentMonth] = useState(initialMonth ?? new Date());
   const [view, setView] = useState<'month' | 'list'>('month');
 
   // Get all days to display in the calendar (including days from prev/next month to fill the grid)
